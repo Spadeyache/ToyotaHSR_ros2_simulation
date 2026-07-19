@@ -1,0 +1,18 @@
+# host networking because DDS multicast and docker bridges don't get along.
+# gpu passthrough because gazebo without a gpu is a slideshow.
+services:
+  ros2:
+    build:
+      context: ./docker
+      dockerfile: Dockerfile
+    network_mode: host
+    environment:
+      - DISPLAY=${DISPLAY}
+      - ROS_DOMAIN_ID=0
+      - RMW_IMPLEMENTATION=rmw_fastrtps_cpp
+    volumes:
+      - ./ros2_ws:/ros2_ws
+      - /tmp/.X11-unix:/tmp/.X11-unix
+    gpus: all
+    stdin_open: true
+    tty: true

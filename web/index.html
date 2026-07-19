@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ros2 cheat sheet</title>
+<style>
+  :root {
+    --bg: #FAFAF7;
+    --ink: #333330;
+    --papaya: #FF7A3D;
+    --pine: #1E3D2B;
+    --muted: #6b6b66;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.6 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  main {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 3rem 1.5rem 4rem;
+  }
+  h1, h2 {
+    color: var(--papaya);
+    font-weight: 600;
+    line-height: 1.2;
+  }
+  h1 { font-size: 2rem; margin: 0 0 0.25rem; }
+  h2 { font-size: 1.3rem; margin: 3rem 0 0.75rem; }
+  .sub { color: var(--muted); margin: 0 0 2rem; }
+  a { color: var(--papaya); }
+  p { margin: 0.75rem 0; }
+  code {
+    font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+    font-size: 0.9em;
+    background: #efefe9;
+    padding: 0.1em 0.35em;
+    border-radius: 3px;
+  }
+  pre {
+    background: var(--pine);
+    color: #e8ede9;
+    padding: 1rem 1.25rem;
+    border-radius: 4px;
+    overflow-x: auto;
+    line-height: 1.5;
+  }
+  pre code { background: none; padding: 0; color: inherit; }
+  pre .c { color: var(--papaya); }
+  dl { margin: 1rem 0; }
+  dt {
+    font-weight: 600;
+    margin-top: 1rem;
+  }
+  dd { margin: 0.25rem 0 0 0; color: var(--ink); }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1rem 0;
+    font-size: 0.95rem;
+  }
+  th {
+    text-align: left;
+    border-bottom: 2px solid var(--pine);
+    padding: 0.5rem 0.75rem 0.5rem 0;
+    color: var(--pine);
+  }
+  td {
+    border-bottom: 1px solid #e2e2db;
+    padding: 0.5rem 0.75rem 0.5rem 0;
+    vertical-align: top;
+  }
+  td code { color: var(--papaya); background: none; padding: 0; }
+  footer {
+    background: var(--pine);
+    color: #cfd9d2;
+    text-align: center;
+    padding: 1rem;
+    font-size: 0.85rem;
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>ros2, the short version</h1>
+  <p class="sub">the five ideas and the ten commands you actually use. everything else is documentation.</p>
+
+  <h2>the shape of it</h2>
+  <p>a ROS2 system is a pile of small programs that talk to each other. that's it.
+  the programs are <strong>nodes</strong>, and there are four ways they talk:</p>
+
+  <dl>
+    <dt>topics</dt>
+    <dd>fire-and-forget streams. a node publishes messages, anyone interested subscribes.
+    nobody waits for anybody. sensor data, robot state, our <code>/sanity_ping</code> —
+    almost everything is a topic.</dd>
+
+    <dt>services</dt>
+    <dd>ask a question, wait for the answer. request in, response out, done.
+    good for "reset the sim" type stuff. bad for anything that takes a while,
+    because the caller just sits there.</dd>
+
+    <dt>actions</dt>
+    <dd>services for slow things. you send a goal, get progress updates while it runs,
+    and can cancel halfway. "drive to the kitchen" is an action. "what's 2+2" is not.</dd>
+
+    <dt>parameters</dt>
+    <dd>per-node config you can read and change at runtime. knobs, basically.</dd>
+  </dl>
+
+  <h2>DDS, the part nobody looks at</h2>
+  <p>nodes don't actually talk to each other directly — DDS does the plumbing.
+  it's an industrial pub/sub middleware that handles discovery (nodes finding
+  each other by multicast, no master server) and transport. you mostly ignore it
+  until two machines can't see each other's topics, and then it's the only thing
+  that matters. same <code>ROS_DOMAIN_ID</code> on both ends, multicast-friendly
+  network between them, and it usually just works. this repo uses
+  <code>rmw_fastrtps_cpp</code> and host networking for exactly that reason.</p>
+
+  <h2>the commands</h2>
+  <table>
+    <tr><th>command</th><th>what it does</th></tr>
+    <tr><td><code>ros2 node list</code></td><td>who's alive right now</td></tr>
+    <tr><td><code>ros2 node info /name</code></td><td>what one node publishes, subscribes to, and serves</td></tr>
+    <tr><td><code>ros2 topic list</code></td><td>every topic anyone's talking on</td></tr>
+    <tr><td><code>ros2 topic echo /topic</code></td><td>print messages as they arrive. your #1 debugging tool</td></tr>
+    <tr><td><code>ros2 topic pub /topic &lt;type&gt; '{...}'</code></td><td>publish by hand, no code needed</td></tr>
+    <tr><td><code>ros2 service call /srv &lt;type&gt; '{...}'</code></td><td>call a service from the terminal</td></tr>
+    <tr><td><code>ros2 action send_goal /act &lt;type&gt; '{...}'</code></td><td>kick off an action and watch it go</td></tr>
+    <tr><td><code>ros2 param get /node name</code></td><td>read one node's parameter</td></tr>
+    <tr><td><code>ros2 param set /node name value</code></td><td>change it live</td></tr>
+    <tr><td><code>ros2 launch pkg file.launch.py</code></td><td>start a whole set of nodes from one file</td></tr>
+    <tr><td><code>ros2 bag record /topic</code></td><td>record topics to disk</td></tr>
+    <tr><td><code>ros2 bag play file</code></td><td>replay them later, like nothing happened</td></tr>
+  </table>
+
+  <h2>the two checks in this repo</h2>
+  <pre><code><span class="c"># ros2 itself works if the listener prints incrementing pings</span>
+ros2 launch sanity_check talker_listener.launch.py
+
+<span class="c"># the gazebo bridge works if /clock produces output</span>
+ros2 launch sanity_check gazebo_test.launch.py
+ros2 topic echo /clock</code></pre>
+  <p>if both pass, the plumbing's fine and any remaining problems are yours.</p>
+</main>
+<footer>sanity_check reference · ros2 humble · gazebo</footer>
+</body>
+</html>
