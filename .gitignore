@@ -1,0 +1,14 @@
+# colcon output. never commit these.
+ros2_ws/build/
+ros2_ws/install/
+ros2_ws/log/
+
+# upstream HSR sources, pulled by scripts/fetch_hsr.sh. ~22 repos of toyota's
+# code — cloned, not vendored, so this repo stays ours.
+ros2_ws/src/hsr/
+
+__pycache__/
+*.pyc
+
+# build logs from scripts/build_hsr.sh
+.hsr_build*.log

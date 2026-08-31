@@ -12,7 +12,15 @@ services:
       - RMW_IMPLEMENTATION=rmw_fastrtps_cpp
     volumes:
       - ./ros2_ws:/ros2_ws
+      - ./scripts:/scripts:ro
       - /tmp/.X11-unix:/tmp/.X11-unix
     gpus: all
+    # docker gives /dev/shm 64MB by default. fastdds puts a shared-memory
+    # segment there for every participant, and the HSR stack starts 40+ nodes —
+    # it runs out, and DDS discovery collapses *silently*: `ros2 topic list`
+    # returns nothing, controller_manager never appears, the gz bridge goes
+    # quiet, and rviz draws a white robot with no lidar. gazebo itself is fine
+    # the whole time, which is what makes it such a confusing failure.
+    shm_size: '2gb'
     stdin_open: true
     tty: true
