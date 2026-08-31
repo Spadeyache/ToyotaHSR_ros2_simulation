@@ -115,17 +115,44 @@ Windows appearing is not the same as the gpu being used. Check which it is:
 docker compose exec ros2 glxinfo -B | grep "OpenGL renderer"
 ```
 
-`llvmpipe` means mesa gave up and is rendering on the CPU — gazebo will crawl
-at a real-time factor around 0.15 while your gpu sits idle. You want
-`D3D12 (NVIDIA ...)`. Getting there needs four things in compose, and missing
-any one of them silently falls back to llvmpipe:
+`llvmpipe` means mesa gave up and is rendering on the CPU — gazebo crawls at a
+real-time factor around 0.12 while your gpu sits idle. You want
+`D3D12 (NVIDIA ...)`. Getting there took **five** things, and missing any one of
+them either falls back to llvmpipe or crashes gazebo outright:
 
 - `/dev/dxg` as a device — `gpus: all` alone does not expose it
 - `/usr/lib/wsl/lib` mounted — holds `libd3d12.so`
 - `/usr/lib/wsl/drivers` mounted — the actual gpu driver. mounting only `lib/`
-  is not enough, which is a fun hour to lose
+  is not enough
 - `MESA_D3D12_DEFAULT_ADAPTER_NAME=NVIDIA` — otherwise a laptop with hybrid
   graphics quietly picks the intel igpu
+- **the path registered via `ldconfig`, not `LD_LIBRARY_PATH`** — see below
+- **gazebo forced onto the ogre v1 render engine** — see below
+
+### the two traps
+
+**Never set `LD_LIBRARY_PATH` in compose.** It *replaces* the variable rather
+than appending, wiping `/opt/ros/humble/lib`. Then `gz_ros2_control` can't
+resolve rclcpp, fails to load without printing anything, and you get a running
+gazebo with no `controller_manager`, no `/clock`, and a white robot in rviz.
+`docker/Dockerfile` registers `/usr/lib/wsl/lib` in `/etc/ld.so.conf.d/`
+instead, and `entrypoint.sh` runs `ldconfig` at container start (the directory
+is a bind mount, so it doesn't exist at image build time).
+
+**ogre2 does not work on the d3d12 driver.** It calls
+`GL3PlusTextureGpu::copyTo`, which mesa's d3d12 backend doesn't implement, so
+gazebo throws `Ogre::UnimplementedException` and dies during startup. `ogre` v1
+avoids that path entirely. `fetch_hsr.sh` patches
+`gazebo_bringup.launch.py` to pass `--render-engine ogre`.
+
+Measured, apartment world, before → after:
+
+| | llvmpipe | d3d12 + ogre v1 |
+|---|---|---|
+| real-time factor | 0.125 | **0.500** |
+| `/joint_states` | 15.0 Hz | **75.5 Hz** |
+| `/scan` | 2.2 Hz | **10.2 Hz** |
+| gpu utilisation | 0% | 24% |
 
 Check the real-time factor any time the sim feels slow:
 
@@ -204,6 +231,18 @@ Then, in a fresh shell:
 ```bash
 ros2 launch hsrb_gazebo_launch hsrb_empty_world.launch.py
 ```
+
+**Then run the controller spawner.** The world launch spawns controllers with a
+10s timeout, which they miss while the sim is still settling — the spawners die
+and you get a white robot in rviz (no `/joint_states`) that won't drive
+(`omni_base_controller` never activates):
+
+```bash
+docker compose exec ros2 /scripts/spawn_controllers.sh
+```
+
+`Controller already loaded, skipping load_controller` in that output is
+expected. You want all six reading `active` at the end.
 
 Other worlds live in the same package: `hsrb_apartment_world`,
 `hsrb_apartment_no_objects_world`, `hsrb_mock_home_world`,

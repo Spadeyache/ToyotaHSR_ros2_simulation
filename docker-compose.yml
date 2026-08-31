@@ -10,10 +10,20 @@ services:
       - DISPLAY=${DISPLAY}
       - ROS_DOMAIN_ID=0
       - RMW_IMPLEMENTATION=rmw_fastrtps_cpp
+      # laptop hybrid graphics: d3d12 picks the intel igpu unless told otherwise.
+      # NOTE: deliberately NOT setting LD_LIBRARY_PATH here — see docker/Dockerfile.
+      - MESA_D3D12_DEFAULT_ADAPTER_NAME=NVIDIA
     volumes:
       - ./ros2_ws:/ros2_ws
       - ./scripts:/scripts:ro
       - /tmp/.X11-unix:/tmp/.X11-unix
+      # wsl's gpu stack. libd3d12.so is in lib/, the driver itself in drivers/.
+      # mesa needs BOTH — mounting only lib/ still gives llvmpipe.
+      - /usr/lib/wsl/lib:/usr/lib/wsl/lib:ro
+      - /usr/lib/wsl/drivers:/usr/lib/wsl/drivers:ro
+    devices:
+      # wsl's gpu device. `gpus: all` does not expose this on its own.
+      - /dev/dxg:/dev/dxg
     gpus: all
     # docker gives /dev/shm 64MB by default. fastdds puts a shared-memory
     # segment there for every participant, and the HSR stack starts 40+ nodes —

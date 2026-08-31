@@ -67,6 +67,17 @@ RUN apt-get update && apt-get install -y \
     socat \
     && rm -rf /var/lib/apt/lists/*
 
+# tell the dynamic linker where WSL's gpu libraries live, so mesa can find
+# libd3d12.so and use the real GPU instead of falling back to llvmpipe.
+#
+# do NOT do this with LD_LIBRARY_PATH in compose: that REPLACES the variable,
+# wiping /opt/ros/humble/lib, and then gz_ros2_control can't resolve rclcpp and
+# silently fails to load — you get a running gazebo with no controller_manager,
+# no /clock, and a white robot. ldconfig adds the path without touching it.
+# the actual `ldconfig` run happens in entrypoint.sh, because the directory is
+# a runtime bind mount and doesn't exist at image build time.
+RUN echo "/usr/lib/wsl/lib" > /etc/ld.so.conf.d/wsl-gpu.conf
+
 WORKDIR /ros2_ws
 
 # entrypoint.sh only fires for the container's main process. a second

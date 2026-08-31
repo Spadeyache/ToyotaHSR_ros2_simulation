@@ -92,5 +92,31 @@ for junk in hsrb_launch/hsrb_robot_launch \
   fi
 done
 
+# force gazebo onto the ogre v1 render engine.
+#
+# ogre2 (the default) calls GL3PlusTextureGpu::copyTo, which mesa's d3d12
+# driver does not implement — under WSL with the GPU enabled, gazebo throws
+# Ogre::UnimplementedException and dies on startup, taking controller_manager
+# and /clock with it. ogre v1 doesn't use that path and runs fine on the GPU.
+#
+# without this patch you must choose between a GPU (gazebo crashes) and a
+# working sim (llvmpipe, real-time factor ~0.12). with it you get both:
+# measured RTF 0.5, /joint_states 75Hz, /scan 10Hz.
+echo ""
+echo "== patching gazebo to use the ogre v1 render engine =="
+BRINGUP="$HSR_DIR/hsrb_simulator/hsrb_gazebo_bringup/launch/gazebo_bringup.launch.py"
+if [ -f "$BRINGUP" ]; then
+  if grep -q -- '--render-engine ogre' "$BRINGUP"; then
+    echo "-- already patched"
+  else
+    sed -i "s|('gz_args', ' -r -v 3 ' + world_file_name)|('gz_args', ' -r -v 3 --render-engine ogre ' + world_file_name)|" "$BRINGUP"
+    grep -q -- '--render-engine ogre' "$BRINGUP" \
+      && echo "-- patched gazebo_bringup.launch.py" \
+      || echo "-- WARNING: patch did not apply, upstream may have changed that line"
+  fi
+else
+  echo "-- WARNING: $BRINGUP not found"
+fi
+
 echo ""
 echo "done. next: docker compose exec ros2 /scripts/build_hsr.sh"
