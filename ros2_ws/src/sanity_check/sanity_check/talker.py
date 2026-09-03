@@ -3,8 +3,7 @@ from rclpy.node import Node
 from std_msgs.msg import String
 
 
-class Talker(Node):
-    # pub. sends a counting string every 1s. that's it.
+class Talker(Node):  # talker is a subclass of Node. talker inherest the Node functions.
 
     def __init__(self):
         super().__init__('talker')
